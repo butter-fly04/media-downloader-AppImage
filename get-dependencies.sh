@@ -6,24 +6,49 @@ ARCH=$(uname -m)
 
 echo "Installing package dependencies..."
 echo "---------------------------------------------------------------"
-# pacman -Syu --noconfirm PACKAGESHERE
+pacman -Syu --noconfirm \
+	base-devel             \
+	ca-certificates-mozilla \
+	desktop-file-utils     \
+	ffmpeg                 \
+	git                    \
+	hicolor-icon-theme     \
+	python                 \
+	python-pip             \
+	python-setuptools      \
+	pyside6                \
+	shiboken6
 
 echo "Installing debloated packages..."
 echo "---------------------------------------------------------------"
 get-debloated-pkgs --add-common --prefer-nano
 
-# Comment this out if you need an AUR package
-#make-aur-package PACKAGENAME
+echo "Building Media Downloader from source..."
+echo "---------------------------------------------------------------"
+git clone --depth 1 --branch v6.0.2 https://github.com/markop404/media-downloader.git ./media-downloader
+(
+	cd ./media-downloader
 
-# If the application needs to be manually built that has to be done down here
+	echo "6.0.2" > ~/version
 
-# if you also have to make nightly releases check for DEVEL_RELEASE = 1
-#
-# if [ "${DEVEL_RELEASE-}" = 1 ]; then
-# 	nightly build steps
-# else
-# 	regular build steps
-# fi
+	install -Dm644 resources/linux/com.markopejic.downloader.desktop \
+		/usr/share/applications/com.markopejic.downloader.desktop
+	install -Dm644 resources/linux/com.markopejic.downloader.metainfo.xml \
+		/usr/share/metainfo/com.markopejic.downloader.metainfo.xml
+	install -Dm644 resources/icon.svg \
+		/usr/share/icons/hicolor/scalable/apps/com.markopejic.downloader.svg
+	install -Dm644 resources/icon.png \
+		/usr/share/icons/hicolor/512x512/apps/com.markopejic.downloader.png
 
-# Note that when building manually, you want to output the version of the
-# application to a ~/version file and remove VERSION from make-appimage.sh
+	# Install the app and its pinned Python dependencies (including yt-dlp,
+	# deno, curl-cffi and PGPym) into /usr so quick-sharun can bundle them.
+	# PySide6 comes from the system package on Linux via the upstream marker.
+	python -m pip install \
+		--break-system-packages \
+		--no-cache-dir \
+		--no-build-isolation \
+		--prefix=/usr \
+		.
+)
+
+update-desktop-database -q /usr/share/applications || true
